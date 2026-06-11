@@ -1,0 +1,174 @@
+/* Stats dashboard — extends styles.css with dashboard-specific layout. */
+
+.dashHead {
+  padding: 130px 0 30px;
+  position: relative;
+  overflow: hidden;
+}
+.dashHead::before {
+  content: "";
+  position: absolute;
+  inset: -20% -10% 0;
+  background:
+    radial-gradient(50% 60% at 20% 0%, rgba(43, 217, 124, 0.1), transparent 65%),
+    radial-gradient(50% 60% at 80% 0%, rgba(160, 107, 255, 0.12), transparent 65%);
+  pointer-events: none;
+}
+.dashHead .wrap { position: relative; }
+.dashTitle { font-size: clamp(26px, 4.4vw, 40px); font-weight: 600; }
+.dashSub { color: var(--muted); margin-top: 10px; max-width: 620px; }
+
+.dashStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--emerald);
+  margin-bottom: 16px;
+}
+
+.windowPick {
+  display: flex;
+  gap: 8px;
+  margin: 26px 0 10px;
+  flex-wrap: wrap;
+}
+.windowPick button {
+  background: rgba(238, 247, 240, 0.05);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.windowPick button:hover { color: var(--ink); border-color: rgba(157, 181, 166, 0.35); }
+.windowPick button.sel {
+  background: rgba(43, 217, 124, 0.14);
+  border-color: rgba(43, 217, 124, 0.45);
+  color: var(--emerald);
+}
+
+.dashSection { padding: 30px 0 50px; }
+.dashSection h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dashSection h2 .count { color: var(--faint); font-family: var(--font-mono); font-size: 14px; font-weight: 400; }
+
+/* server table */
+.srvTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+.srvTable th {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--faint);
+  font-weight: 600;
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.srvTable td {
+  padding: 14px;
+  border-bottom: 1px solid rgba(157, 181, 166, 0.07);
+  vertical-align: middle;
+}
+.srvTable tr { transition: background 0.2s; }
+.srvTable tbody tr:hover { background: rgba(43, 217, 124, 0.035); }
+.srvTable .name { font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.srvTable .mono { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.srvTable .joinCell a {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  color: #160b02;
+  background: var(--emerald);
+  padding: 7px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.srvTable .joinCell a:hover { transform: scale(1.06); box-shadow: 0 4px 16px rgba(43, 217, 124, 0.4); }
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+.statusPill .srvDot { width: 7px; height: 7px; }
+.statusPill.playing { background: rgba(43, 217, 124, 0.12); color: var(--emerald); }
+.statusPill.idle { background: rgba(247, 147, 26, 0.1); color: var(--amber); }
+.statusPill.offline { background: rgba(95, 117, 104, 0.14); color: var(--faint); }
+
+@media (max-width: 880px) {
+  .srvTable th:nth-child(4), .srvTable td:nth-child(4),
+  .srvTable th:nth-child(6), .srvTable td:nth-child(6) { display: none; }
+}
+
+/* player wall */
+.playerWall { display: flex; flex-wrap: wrap; gap: 12px; }
+.playerChip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 16px 7px 8px;
+  font-size: 13.5px;
+  transition: transform 0.2s, border-color 0.2s;
+}
+.playerChip:hover { transform: translateY(-2px); border-color: rgba(160, 107, 255, 0.4); }
+.playerChip img, .playerChip .ph {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: linear-gradient(135deg, var(--violet), var(--amber));
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  flex: none;
+}
+.playerChip.live { border-color: rgba(43, 217, 124, 0.45); box-shadow: 0 0 14px rgba(43, 217, 124, 0.12); }
+.playerChip .who { white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.playerChip .liveTag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--emerald);
+}
+
+.dashEmpty {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  padding: 26px 0;
+}
+
+.backHome {
+  color: var(--emerald);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+.backHome:hover { text-decoration: underline; }
