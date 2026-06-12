@@ -15,9 +15,10 @@ import {
   Swords,
   Users,
 } from "lucide-react";
-import { StrictMode, useEffect, useMemo, useState, type ReactNode } from "react";
+import { StrictMode, useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { useCountUp, usePointerParallax, useReveal, useScrollY } from "./hooks";
+import { CopyBtn, Reveal, ShotSlider, Terminal, type Shot, type TermLine } from "./components";
+import { useCountUp, usePointerParallax, useScrollY } from "./hooks";
 import {
   dedupeByUrl,
   hostOf,
@@ -31,48 +32,10 @@ import "./styles.css";
 const GAME_URL = "https://game.gorilator.io";
 const REPO_URL = "https://github.com/agustinkassis/gorilator-rpg";
 const LACRYPTA_URL = "https://lacrypta.ar";
-const HACKATHON_URL = "https://hackaton.lacrypta.ar";
-const INSTALL_CMD = "npx gorilator install";
-
-/* ── tiny building blocks ────────────────────────────────────────────── */
-
-/** Section wrapper with reveal-on-scroll applied to its children container. */
-function Reveal({ children, delay = 0, as = "div" }: { children: ReactNode; delay?: 0 | 1 | 2 | 3 | 4; as?: "div" | "li" }) {
-  const { ref, shown } = useReveal();
-  const cls = `rv${delay ? ` d${delay}` : ""}${shown ? " on" : ""}`;
-  if (as === "li") {
-    return (
-      <li ref={ref as never} className={cls}>
-        {children}
-      </li>
-    );
-  }
-  return (
-    <div ref={ref} className={cls}>
-      {children}
-    </div>
-  );
-}
-
-function CopyCmd({ cmd }: { cmd: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="cmd">
-      <span className="dollar">$</span>
-      <code>{cmd}</code>
-      <button
-        type="button"
-        onClick={() => {
-          void navigator.clipboard?.writeText(cmd);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1600);
-        }}
-      >
-        {copied ? "copied!" : "copy"}
-      </button>
-    </div>
-  );
-}
+const HACKATHON_URL = "https://lacrypta.dev";
+const INSTALL_BASH =
+  "curl -fsSL https://raw.githubusercontent.com/agustinkassis/gorilator-rpg/main/packages/cli/install.sh | sudo bash";
+const INSTALL_NPX = "npx gorilator install";
 
 /* ── nav ─────────────────────────────────────────────────────────────── */
 
@@ -82,10 +45,11 @@ function Nav() {
     <nav className={`nav${y > 24 ? " scrolled" : ""}`}>
       <div className="navIn">
         <a className="navBrand" href="#top">
-          <span className="ape">🦍</span> GORILATOR
+          GORILATOR
         </a>
         <div className="navLinks">
           <a href="#network">Network</a>
+          <a href="#screens">Screens</a>
           <a href="#vision">Vision</a>
           <a href="#roadmap">Roadmap</a>
           <a href="#build">Build</a>
@@ -105,14 +69,14 @@ function Nav() {
 /* ── hero ────────────────────────────────────────────────────────────── */
 
 /** Deterministic pseudo-random firefly placement (stable across renders). */
-const ORBS = Array.from({ length: 18 }, (_, i) => {
+const ORBS = Array.from({ length: 14 }, (_, i) => {
   const r = (n: number) => {
     const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453;
     return x - Math.floor(x);
   };
   return {
     left: `${6 + r(1) * 88}%`,
-    top: `${8 + r(2) * 80}%`,
+    top: `${8 + r(2) * 72}%`,
     dur: `${8 + r(3) * 9}s`,
     delay: `${-r(4) * 10}s`,
     dx: `${(r(5) - 0.5) * 120}px`,
@@ -123,11 +87,59 @@ const ORBS = Array.from({ length: 18 }, (_, i) => {
 function Hero({ servers, playersNow }: { servers: ServerStatus[]; playersNow: number }) {
   const p = usePointerParallax();
   const y = useScrollY();
+
+  // Ambient background video: skipped on small screens (bandwidth) and for
+  // reduced-motion users; paused whenever the hero scrolls out of view.
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const showVideo = useMemo(
+    () =>
+      typeof matchMedia !== "undefined" &&
+      matchMedia("(min-width: 700px)").matches &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || typeof IntersectionObserver === "undefined") return;
+    let inView = true;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        inView = e.isIntersecting;
+        if (inView) void v.play().catch(() => {});
+        else v.pause();
+      },
+      { threshold: 0.05 },
+    );
+    io.observe(v);
+    // Browsers suspend hidden-tab playback and don't always resume it.
+    const onVis = () => {
+      if (document.visibilityState === "visible" && inView) void v.play().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
   return (
     <header className="hero" id="top">
+      {showVideo && (
+        <div className="heroVideo" aria-hidden="true">
+          <video
+            ref={videoRef}
+            src="/hero-bg.mp4"
+            poster="/hero-bg-poster.webp"
+            autoPlay
+            muted
+            loop
+            playsInline
+          />
+        </div>
+      )}
       <div
         className="heroBg"
-        style={{ transform: `translate3d(${p.x * -18}px, ${p.y * -12 + y * 0.12}px, 0)` }}
+        style={{ transform: `translate3d(${p.x * -18}px, ${p.y * -12 + y * 0.1}px, 0)` }}
       />
       <div className="heroGrid" style={{ translate: `${p.x * -10}px 0` }} />
       <div className="heroOrbs" style={{ transform: `translate3d(${p.x * 14}px, ${p.y * 10}px, 0)` }}>
@@ -150,13 +162,12 @@ function Hero({ servers, playersNow }: { servers: ServerStatus[]; playersNow: nu
 
       <div className="heroInner">
         <div className="heroKicker">
-          <span className="liveDot" /> open-source · nostr-native · free to play
+          <span className="liveDot" /> open source · nostr-native · free to play
         </div>
-        <h1 className="heroTitle">
-          <span className="heroApe">🦍</span>
-          <span className="grad">GORILATOR</span>
-        </h1>
-        <p className="heroTag">Your character belongs to you. Not to a server.</p>
+        <h1 className="heroTitle">GORILATOR</h1>
+        <p className="heroTag">
+          Your character belongs to <em>you</em>. Not to a server.
+        </p>
         <p className="heroSub">
           An open MMORPG sandbox built on Nostr — log in with your keys, carry your level and gear
           across community-run worlds, and build the game from inside the game.
@@ -165,26 +176,126 @@ function Hero({ servers, playersNow }: { servers: ServerStatus[]; playersNow: nu
           <a className="btn btnPlay" href={GAME_URL} target="_blank" rel="noreferrer">
             ▶ Play now — free
           </a>
-          <a className="btn btnGhost" href="#build">
-            <Hammer size={18} /> Build a world
+          <a className="btn btnGhost" href={REPO_URL} target="_blank" rel="noreferrer">
+            <Github size={18} /> Star on GitHub
           </a>
         </div>
-        <div className="heroNet" data-testid="hero-net">
-          <span>
-            <b>{servers.length}</b> worlds discovered
-          </span>
-          <span>
-            <b>{playersNow}</b> playing now
-          </span>
-          <span>
-            <b>relay</b>-powered · no accounts
-          </span>
+        <div className="heroInstall">
+          <span className="heroInstallLbl">or run your own world</span>
+          <div className="cmd">
+            <span className="prompt">$</span>
+            <code>{INSTALL_BASH}</code>
+            <CopyBtn text={INSTALL_BASH} />
+          </div>
         </div>
       </div>
+
+      <div className="heroShotWrap">
+        <div className="heroShot">
+          <img
+            src="/screenshots/screenshot-2-multiplayer.webp"
+            alt="Gorilator isometric multiplayer combat — players defending La Crypta from the goblin horde"
+            fetchPriority="high"
+          />
+          <div className="shotBadge" data-testid="hero-net">
+            <span className="liveDot" />
+            <b>{servers.length}</b>&nbsp;worlds online&nbsp;·&nbsp;<b>{playersNow}</b>&nbsp;playing now
+          </div>
+        </div>
+      </div>
+
       <a className="scrollHint" href="#network" aria-label="scroll down">
         <ChevronDown />
       </a>
     </header>
+  );
+}
+
+/* ── marquee strip ───────────────────────────────────────────────────── */
+
+const TICKER = [
+  "open source",
+  "nostr-native identity",
+  "run your own world",
+  "babylon.js",
+  "colyseus multiplayer",
+  "lightning ⚡ sats",
+  "MIT licensed",
+  "built at la crypta",
+  "in-game world editor",
+  "AI-agent friendly",
+];
+
+function Marquee() {
+  const row = (
+    <>
+      {TICKER.map((t) => (
+        <span key={t}>
+          {t} <i>✦</i>
+        </span>
+      ))}
+    </>
+  );
+  return (
+    <div className="marquee" aria-hidden="true">
+      <div className="marqueeIn">
+        {row}
+        {row}
+      </div>
+    </div>
+  );
+}
+
+/* ── value props (what makes it different) ───────────────────────────── */
+
+function PropsSection() {
+  return (
+    <section id="why">
+      <div className="wrap">
+        <Reveal>
+          <div className="secKicker">why it's different</div>
+          <h2 className="secTitle">An MMORPG that works like the open web</h2>
+        </Reveal>
+        <div className="props">
+          <Reveal delay={1}>
+            <div className="prop">
+              <div className="propIcon">
+                <KeyRound size={24} />
+              </div>
+              <h3>Own your character</h3>
+              <p>
+                Identity is a Nostr keypair, progress is a signed event on public relays. No company
+                database holds your character hostage — not even ours.
+              </p>
+            </div>
+          </Reveal>
+          <Reveal delay={2}>
+            <div className="prop">
+              <div className="propIcon amber">
+                <Server size={24} />
+              </div>
+              <h3>Anyone can run a world</h3>
+              <p>
+                One <code>curl | bash</code> and you're hosting: native service, auto-updates,
+                tunnel, and automatic listing on the network — in about five minutes.
+              </p>
+            </div>
+          </Reveal>
+          <Reveal delay={3}>
+            <div className="prop">
+              <div className="propIcon violet">
+                <Hammer size={24} />
+              </div>
+              <h3>Built by its players</h3>
+              <p>
+                The world editor lives inside the game. Create entities, publish them signed with
+                your key, and soon: prompt the AI Forge and pay in sats.
+              </p>
+            </div>
+          </Reveal>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -275,11 +386,32 @@ function NetworkSection({ servers, totals }: { servers: ServerStatus[]; totals: 
   );
 }
 
-/* ── play steps ──────────────────────────────────────────────────────── */
+/* ── play steps + gameplay slider ────────────────────────────────────── */
+
+const SHOTS: Shot[] = [
+  {
+    src: "/screenshots/screenshot-2-multiplayer.webp",
+    alt: "Isometric multiplayer combat against the goblin horde",
+    tag: "La Crypta Defense",
+    caption: "Hold the clubhouse against the goblin horde — server-authoritative multiplayer, live in the browser.",
+  },
+  {
+    src: "/screenshots/screenshot-3-dev.webp",
+    alt: "In-game world editor with entity inspector open",
+    tag: "Dev Mode",
+    caption: "The world editor lives inside the game — select an entity and edit transform, physics and spawners live.",
+  },
+  {
+    src: "/screenshots/screenshot-1-splash.webp",
+    alt: "Gorilator splash screen",
+    tag: "Enter the jungle",
+    caption: "One link, any device. Play as a guest instantly, or log in with your Nostr keys.",
+  },
+];
 
 function PlaySection() {
   return (
-    <section id="play">
+    <section id="screens">
       <div className="wrap">
         <Reveal>
           <div className="secKicker">play in ten seconds</div>
@@ -318,64 +450,54 @@ function PlaySection() {
             </div>
           </Reveal>
         </div>
-        <Reveal delay={2}>
-          <div className="shots">
-            <div className="shot">
-              <img src="/screenshots/screenshot-1-splash.png" alt="Gorilator splash screen" loading="lazy" />
-            </div>
-            <div className="shot">
-              <img src="/screenshots/screenshot-2-multiplayer.png" alt="Multiplayer battle" loading="lazy" />
-            </div>
-            <div className="shot">
-              <img src="/screenshots/screenshot-3-dev.png" alt="In-game world editor" loading="lazy" />
-            </div>
-          </div>
+        <Reveal delay={1}>
+          <ShotSlider shots={SHOTS} />
         </Reveal>
       </div>
     </section>
   );
 }
 
-/* ── vision pillars ──────────────────────────────────────────────────── */
+/* ── vision bento ────────────────────────────────────────────────────── */
 
 const PILLARS = [
   {
-    icon: <KeyRound size={22} />,
+    icon: <KeyRound size={20} />,
     title: "Portable identity",
     body: "Your Nostr pubkey is your character. Server-signed saves live on relays — recoverable on any compatible world.",
   },
   {
-    icon: <Server size={22} />,
+    icon: <Server size={20} />,
     title: "Sovereign servers",
     body: "Every world publishes its own policy: death rules, item allowlists, what it accepts from other servers.",
   },
   {
-    icon: <Globe2 size={22} />,
+    icon: <Globe2 size={20} />,
     title: "Player migration",
     body: "Move between cooperating worlds with level, gear and quest state — negotiated, never forced.",
   },
   {
-    icon: <Hammer size={22} />,
+    icon: <Hammer size={20} />,
     title: "Crafting & building",
     body: "Gather, refine, craft. Classes emerge from what you wear — all gear is player-made.",
   },
   {
-    icon: <ScrollText size={22} />,
+    icon: <ScrollText size={20} />,
     title: "Quests",
     body: "Data-first quest chains anyone can author from the in-game editor and publish to the network.",
   },
   {
-    icon: <Users size={22} />,
+    icon: <Users size={20} />,
     title: "Social worlds",
     body: "Towns, parties, clans, trading — places to gather even when you're not fighting.",
   },
   {
-    icon: <Coins size={22} />,
+    icon: <Coins size={20} />,
     title: "Sats economy",
     body: "Optional Lightning layer: quest bounties, tips, tournament pots. Never pay-to-win by default.",
   },
   {
-    icon: <Sparkles size={22} />,
+    icon: <Sparkles size={20} />,
     title: "AI Forge",
     body: "Type a prompt, pay sats, get a rigged, animated creature in your library. Zero tooling knowledge.",
   },
@@ -394,7 +516,18 @@ function VisionSection() {
             their own sovereign servers.
           </p>
         </Reveal>
-        <div className="pillars">
+        <div className="bento">
+          <Reveal>
+            <div className="bentoQuote">
+              <p>
+                "Build an open-source Nostr MMORPG sandbox where{" "}
+                <span className="grad">communities run worlds</span>, collaboratively create
+                content, and players <span className="grad">carry identity and progress</span>{" "}
+                across servers."
+              </p>
+              <span className="bentoQuoteLbl">north star</span>
+            </div>
+          </Reveal>
           {PILLARS.map((p, i) => (
             <Reveal key={p.title} delay={(i % 4) as 0 | 1 | 2 | 3}>
               <div className="pillar">
@@ -405,13 +538,6 @@ function VisionSection() {
             </Reveal>
           ))}
         </div>
-        <Reveal delay={1}>
-          <p className="northStar">
-            "Build an open-source Nostr MMORPG sandbox where <span className="grad">communities run worlds</span>,
-            collaboratively create content, and players <span className="grad">carry identity and progress</span> across
-            servers."
-          </p>
-        </Reveal>
       </div>
     </section>
   );
@@ -502,6 +628,47 @@ function RoadmapSection() {
 
 /* ── build tracks ────────────────────────────────────────────────────── */
 
+const OP_TABS: { label: string; lines: TermLine[] }[] = [
+  {
+    label: "bash one-liner",
+    lines: [
+      { kind: "comment", text: "# fresh Linux or macOS box — installs Node, clones, builds, registers a service" },
+      { kind: "cmd", text: INSTALL_BASH },
+      { kind: "out", text: "✓ service registered — your world is live and announced on Nostr" },
+    ],
+  },
+  {
+    label: "have Node ≥ 20?",
+    lines: [
+      { kind: "comment", text: "# already have Node 20.6+ — same installer, no sudo bootstrap" },
+      { kind: "cmd", text: INSTALL_NPX },
+      { kind: "cmd", text: "gorilator setup" },
+      { kind: "out", text: "✓ interactive: ports, server key, Cloudflare public domain" },
+    ],
+  },
+  {
+    label: "manage",
+    lines: [
+      { kind: "cmd", text: "gorilator status" },
+      { kind: "cmd", text: "gorilator logs -f" },
+      { kind: "cmd", text: "gorilator update" },
+      { kind: "out", text: "✓ supervises the daemon from anywhere — systemd / launchd under the hood" },
+    ],
+  },
+];
+
+const DEV_TABS: { label: string; lines: TermLine[] }[] = [
+  {
+    label: "develop",
+    lines: [
+      { kind: "cmd", text: `git clone ${REPO_URL}.git` },
+      { kind: "comment", text: "# installs deps, builds shared, starts server + client together" },
+      { kind: "cmd", text: "cd gorilator-rpg && pnpm dev" },
+      { kind: "out", text: "✓ ready in ~3s — client on :5173, authoritative server on :2567" },
+    ],
+  },
+];
+
 function BuildSection() {
   return (
     <section id="build">
@@ -524,7 +691,7 @@ function BuildSection() {
                 One command installs the game as a native service — ports, tunnel, auto-updates
                 included. Your world announces itself to the network automatically.
               </p>
-              <CopyCmd cmd={INSTALL_CMD} />
+              <Terminal title="gorilator — install" tabs={OP_TABS} />
               <ul>
                 <li>Your rules: death policy, difficulty, events, economy</li>
                 <li>Auto-listed on the live network dashboard</li>
@@ -546,9 +713,10 @@ function BuildSection() {
                 <Blocks size={22} color="#a06bff" /> Build the game
               </h3>
               <p>
-                Create from inside the game — no toolchain needed — or go deep with plugins and
-                core systems. The repo is built for human + AI-agent contribution.
+                Clone, <code>pnpm dev</code>, and you're in — or create from inside the game with
+                zero toolchain. The repo is built for human + AI-agent contribution.
               </p>
+              <Terminal title="gorilator-rpg — dev" tabs={DEV_TABS} />
               <ul>
                 <li>
                   <MapIcon size={14} style={{ display: "inline", verticalAlign: "-2px" }} /> In-game Dev
@@ -669,59 +837,6 @@ function Footer() {
   );
 }
 
-/* ── value props (what makes it different) ───────────────────────────── */
-
-function PropsSection() {
-  return (
-    <section id="why">
-      <div className="wrap">
-        <Reveal>
-          <div className="secKicker">why it's different</div>
-          <h2 className="secTitle">An MMORPG that works like the open web</h2>
-        </Reveal>
-        <div className="props">
-          <Reveal delay={1}>
-            <div className="prop">
-              <div className="propIcon">
-                <KeyRound size={24} />
-              </div>
-              <h3>Own your character</h3>
-              <p>
-                Identity is a Nostr keypair, progress is a signed event on public relays. No company
-                database holds your character hostage — not even ours.
-              </p>
-            </div>
-          </Reveal>
-          <Reveal delay={2}>
-            <div className="prop">
-              <div className="propIcon">
-                <Server size={24} />
-              </div>
-              <h3>Anyone can run a world</h3>
-              <p>
-                <code>npx gorilator install</code> and you're hosting: native service, auto-updates,
-                tunnel, and automatic listing on the network — in about five minutes.
-              </p>
-            </div>
-          </Reveal>
-          <Reveal delay={3}>
-            <div className="prop">
-              <div className="propIcon">
-                <Hammer size={24} />
-              </div>
-              <h3>Built by its players</h3>
-              <p>
-                The world editor lives inside the game. Create entities, publish them signed with
-                your key, and soon: prompt the AI Forge and pay in sats.
-              </p>
-            </div>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ── app ─────────────────────────────────────────────────────────────── */
 
 /** Worlds reachable by the public — dev servers announce localhost/LAN URLs; hide them. */
@@ -764,6 +879,7 @@ function App() {
     <>
       <Nav />
       <Hero servers={servers} playersNow={totals.players} />
+      <Marquee />
       <PropsSection />
       <NetworkSection servers={servers} totals={totals} />
       <PlaySection />
